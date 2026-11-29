@@ -29,6 +29,7 @@ type Analysis = {
   confidenceLevel: string;
   confidenceBreakdown: { confirmed: number; notConfirmed: number; notVisible: number; totalChecks: number };
   summary: string;
+  marketIntelligence: MarketIntelligence;
   stages: Stage[];
   visibleEvidence: string[];
   unavailableEvidence: string[];
