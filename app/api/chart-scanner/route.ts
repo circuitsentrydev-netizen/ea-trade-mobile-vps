@@ -100,8 +100,19 @@ export async function POST(request: Request) {
       const message = upstream.status === 401 ? "OpenAI rejected the server API key. Check the Vercel environment variable." :
         upstream.status === 429 ? "OpenAI rate limit or API billing limit reached. Check your API project usage." :
         "The chart analysis service could not complete the request.";
-      console.error("Chart scanner upstream error:", upstream.status, payload?.error?.code || payload?.error?.type || "unknown");
-      return NextResponse.json({ error: message }, { status: upstream.status === 429 ? 429 : 502 });
+      const upstreamError = payload?.error ?? {};
+      // Log only safe diagnostic metadata; never log the API key, image bytes, or full request.
+      console.error("Chart scanner upstream error:", JSON.stringify({
+        status: upstream.status,
+        type: upstreamError.type ?? null,
+        code: upstreamError.code ?? null,
+        param: upstreamError.param ?? null,
+        message: typeof upstreamError.message === "string" ? upstreamError.message.slice(0, 600) : null
+      }));
+      const clientMessage = upstream.status === 400
+        ? "OpenAI rejected the scan request. The server is collecting the exact API error so we can correct it."
+        : message;
+      return NextResponse.json({ error: clientMessage }, { status: upstream.status === 429 ? 429 : 502 });
     }
 
     const raw = extractOutputText(payload);
