@@ -58,8 +58,8 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Sign in to use the chart scanner." }, { status: 401 });
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Chart scanner is not configured yet. Add OPENAI_API_KEY to the server environment and redeploy." }, { status: 503 });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return NextResponse.json({ error: "Free chart scanning is not configured yet. Add GEMINI_API_KEY in Vercel and redeploy." }, { status: 503 });
 
   let form: FormData;
   try { form = await request.formData(); } catch { return NextResponse.json({ error: "Upload a valid chart image." }, { status: 400 }); }
@@ -73,49 +73,56 @@ export async function POST(request: Request) {
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) return NextResponse.json({ error: "Image must be smaller than 8 MB." }, { status: 413 });
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  const dataUrl = `data:${file.type};base64,${bytes.toString("base64")}`;
+  const base64Image = bytes.toString("base64");
 
   try {
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
+    const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent", {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-4.1-mini",
-        instructions: SYSTEM_PROMPT,
-        input: [{
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [{
           role: "user",
-          content: [
-            { type: "input_text", text: `Analyze this chart screenshot and return the result as JSON. User-selected symbol: ${symbol}. User-selected timeframe: ${timeframe}. Market type: ${marketType}. These selections are hints, not proof; use UNKNOWN if the image contradicts or does not show them.` },
-            { type: "input_image", image_url: dataUrl, detail: "high" }
+          parts: [
+            { text: `Analyze this chart screenshot and return the result as JSON. User-selected symbol: ${symbol}. User-selected timeframe: ${timeframe}. Market type: ${marketType}. These selections are hints, not proof; use UNKNOWN if the image contradicts or does not show them.` },
+            { inline_data: { mime_type: file.type, data: base64Image } }
           ]
         }],
-        text: { format: { type: "json_object" } },
-        max_output_tokens: 2200
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.1,
+          maxOutputTokens: 2200
+        }
       }),
       signal: AbortSignal.timeout(55000)
     });
 
     const payload = await upstream.json();
     if (!upstream.ok) {
-      const message = upstream.status === 401 ? "OpenAI rejected the server API key. Check the Vercel environment variable." :
-        upstream.status === 429 ? "OpenAI rate limit or API billing limit reached. Check your API project usage." :
-        "The chart analysis service could not complete the request.";
       const upstreamError = payload?.error ?? {};
-      // Log only safe diagnostic metadata; never log the API key, image bytes, or full request.
-      console.error("Chart scanner upstream error:", JSON.stringify({
+      console.error("Gemini chart scanner error:", JSON.stringify({
         status: upstream.status,
-        type: upstreamError.type ?? null,
         code: upstreamError.code ?? null,
-        param: upstreamError.param ?? null,
+        statusText: upstreamError.status ?? null,
         message: typeof upstreamError.message === "string" ? upstreamError.message.slice(0, 600) : null
       }));
-      const clientMessage = upstream.status === 400
-        ? "OpenAI rejected the scan request. The server is collecting the exact API error so we can correct it."
-        : message;
-      return NextResponse.json({ error: clientMessage }, { status: upstream.status === 429 ? 429 : 502 });
+      const status = upstream.status === 429 ? 429 : 502;
+      const lowerMessage = String(upstreamError.message || "").toLowerCase();
+      const clientMessage = upstream.status === 429
+        ? "Gemini free-tier limit reached. Please wait for the quota to reset and try again."
+        : upstream.status === 400
+          ? "Gemini could not accept this image request. Check the image format and try again."
+          : upstream.status === 403
+            ? "Gemini API access is unavailable for this key or project. Check Google AI Studio API access."
+            : "The free chart analysis service could not complete the request.";
+      return NextResponse.json({ error: clientMessage, provider: "gemini", quotaLimited: upstream.status === 429 || lowerMessage.includes("quota") }, { status });
     }
 
-    const raw = extractOutputText(payload);
+    const raw = payload?.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text || "")
+      .join("\\n")
+      .trim();
+    if (!raw) throw new Error("Gemini returned no analysis text");
     const analysis = JSON.parse(raw);
     const validRecommendations = ["BUY", "SELL", "NO_SIGNAL"];
     if (!validRecommendations.includes(analysis.recommendation)) throw new Error("Invalid model recommendation");
