@@ -4,54 +4,51 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 18 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const REQUIRED = ["h4", "m15", "m5"] as const;
+const OPTIONAL = ["m15Detail", "spread"] as const;
+const STAGE_NAMES = [
+  "HTF bias", "Liquidity sweep", "Distinct reclaim", "Displacement",
+  "M15 structure break", "Linked OB/FVG creation", "Exact-zone revisit / mitigation",
+  "Rejection after mitigation", "Separate LTF CHoCH", "Premium / discount",
+  "Killzone", "Spread"
+];
 
 const SYSTEM_PROMPT = `
-You are a chart-image evidence analyst. Analyze screenshots strictly against the user's SMC EA v1.082 strategy. This is image-only analysis, never an EA signal, never execution advice, and never a claim that the EA qualified a setup.
+You are an evidence auditor for the user's SMC EA v1.082. You receive a labelled evidence package containing H4, M15 and M5 chart screenshots, plus optional M15 detail and spread/server-time evidence. Treat the labels as claimed timeframes, not proof; inspect visible chart labels and report contradictions.
 
-EA v1.082 reference rules:
-- Defaults: entry M5, structure M15, HTF H4; strict SMC sequence enabled; setup expiry 90 minutes; minimum RR 2.0; normal minimum confidence 65; synthetic minimum confidence 85 and higher confidence required.
-- Confidence weights: HTF 15, sweep 20, CHoCH/BOS 15, OB 10, FVG 10, premium/discount 10, killzone 10, spread 10.
-- Strategy order: HTF bias -> liquidity sweep -> reclaim on a distinct later completed candle -> displacement on a later candle -> fresh BOS/CHoCH on structure timeframe -> linked OB/FVG zone created by that displacement -> revisit/mitigation of that exact zone after its creation -> rejection after zone interaction -> separate completed LTF CHoCH after rejection -> QUALIFIED. Closed candles only.
-- Displacement candle: directional body at least 55% of candle range and at least 1.10x average body of prior 10 candles.
-- Rejection: pin-bar wick greater than max(body*2, range*0.45), OR rejection close in upper/lower 30% with directional wick at least body*0.5.
-- HTF alignment is mandatory. Countertrend FVG scalp exception is disabled by default (CounterTrendScalp=false).
-- Premium/discount mode allows OTE (PD_ALLOW_OTE). Killzone filter defaults on: London 07:00-11:00, NY AM 12:00-16:00, NY PM 16:00-20:00 broker-server time; Asia disabled. Synthetics ignore sessions/news by default.
-- Spread is a separate execution/qualification gate and cannot be verified from a normal chart screenshot. Do not invent it.
-- Risk/execution checks are separate from chart setup analysis. Never claim a trade is executable or executed.
+Audit the sequence in strict chronological order using CLOSED candles only:
+1. H4 higher-timeframe directional bias and major liquidity.
+2. Liquidity sweep.
+3. Reclaim on a distinct later completed candle.
+4. Displacement on a later candle; body >=55% of range and >=1.10x average body of prior 10 candles.
+5. Fresh BOS/CHoCH on M15.
+6. OB/FVG created by and linked to that displacement.
+7. Price revisits/mitigates that exact zone after creation.
+8. Rejection after the zone interaction. Rejection rule: pin wick > max(body*2, range*0.45), OR close in upper/lower 30% with directional wick >= body*0.5.
+9. Separate completed M5/LTF CHoCH after rejection.
+10. Premium/discount (OTE allowed).
+11. Killzone: London 07:00-11:00, NY AM 12:00-16:00, NY PM 16:00-20:00 broker-server time; Asia disabled. Synthetic markets ignore sessions/news by default.
+12. Spread is a separate execution gate; only confirm if a supplied spread image clearly shows it.
 
-Analyze only what is legible and visible. A single screenshot may not establish candle chronology, timeframe alignment, closed-bar status, exact zone lineage, broker-server session, or spread. Mark those as not_visible unless the screenshot genuinely proves them. Never invent missing candles, prices, HTF bias, spread, killzone, entry, stop, targets, RR, or a trade result. If chronological order or any mandatory stage cannot be established, recommendation must be NO_SIGNAL. Do not infer that an OB/FVG is linked to the displacement unless visible evidence supports that relationship. Do not award confidence by guessing.
+HTF alignment is mandatory; countertrend exception disabled. Do not infer chronology, candle close, price, zone lineage, server time, spread, entry, SL, TP or RR. Static images may not prove these; use not_visible. A stage is confirmed only when the images clearly support it; use not_confirmed when visible evidence contradicts/fails the rule. Mention which image supports each stage. Never mix different symbols/setups. If images conflict or symbol/timeframe mismatch, explain and mark affected checks not_visible/not_confirmed. Do not invent a setup.
 
-Return ONLY valid JSON with this shape:
+Return ONLY JSON:
 {
- "recommendation":"BUY"|"SELL"|"NO_SIGNAL",
+ "recommendation":"NO_SIGNAL",
  "symbol":"string or UNKNOWN",
- "timeframe":"string or UNKNOWN",
  "setupType":"SNIPER"|"SCALP"|"UNDETERMINED",
- "confidenceEstimate":number|null,
- "confidenceLabel":"IMAGE ESTIMATE ONLY",
- "summary":"short explanation",
- "stages":[{"name":"HTF bias","status":"confirmed"|"not_confirmed"|"not_visible","evidence":"..."}, ...],
+ "summary":"...",
+ "stages":[{"name":"one exact stage name from the 12-item checklist","status":"confirmed"|"not_confirmed"|"not_visible","evidence":"include source image label and visible reason"}],
  "visibleEvidence":["..."],
  "unavailableEvidence":["..."],
  "potentialZone":{"low":number|null,"high":number|null,"basis":"..."},
- "riskNotes":["..."],
- "disclaimer":"AI IMAGE ANALYSIS ONLY — NOT EA QUALIFIED — NOT EXECUTED"
+ "riskNotes":["..."]
 }
-Include stages for HTF bias, liquidity sweep, distinct reclaim, displacement, M15 structure break, linked OB/FVG creation, exact-zone revisit/mitigation, rejection after mitigation, separate LTF CHoCH, premium/discount, killzone, spread. Use null for unsupported numbers. BUY/SELL is permitted only if every mandatory chronological stage, HTF alignment, premium/discount, and all visible gates are confirmed; because spread is unavailable from ordinary screenshots, default to NO_SIGNAL unless reliable spread data is explicitly visible. No screenshot can prove EA qualification. Always set disclaimer exactly as above.
+Return all 12 stage names exactly once. Recommendation must always be NO_SIGNAL: screenshot analysis is not EA qualification or trading advice. The server calculates the evidence-confidence score from confirmed checklist stages; do not generate a confidence score yourself.
 `.trim();
-
-function extractOutputText(payload: any): string {
-  if (typeof payload?.output_text === "string") return payload.output_text;
-  const parts: string[] = [];
-  for (const item of payload?.output ?? []) {
-    for (const content of item?.content ?? []) {
-      if (content?.type === "output_text" && typeof content.text === "string") parts.push(content.text);
-    }
-  }
-  return parts.join("\n");
-}
 
 export async function POST(request: Request) {
   const supabase = createSupabaseServerClient();
@@ -59,89 +56,89 @@ export async function POST(request: Request) {
   if (authError || !user) return NextResponse.json({ error: "Sign in to use the chart scanner." }, { status: 401 });
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Free chart scanning is not configured yet. Add GEMINI_API_KEY in Vercel and redeploy." }, { status: 503 });
+  if (!apiKey) return NextResponse.json({ error: "Chart scanning is not configured. Add GEMINI_API_KEY in Vercel." }, { status: 503 });
 
   let form: FormData;
-  try { form = await request.formData(); } catch { return NextResponse.json({ error: "Upload a valid chart image." }, { status: 400 }); }
-  const file = form.get("image");
+  try { form = await request.formData(); } catch { return NextResponse.json({ error: "Upload a valid evidence package." }, { status: 400 }); }
+
   const symbol = String(form.get("symbol") || "UNKNOWN").slice(0, 40);
-  const timeframe = String(form.get("timeframe") || "UNKNOWN").slice(0, 20);
   const marketType = String(form.get("marketType") || "forex").slice(0, 20);
-
-  if (!(file instanceof File)) return NextResponse.json({ error: "Choose a chart image first." }, { status: 400 });
-  if (!ALLOWED_TYPES.has(file.type)) return NextResponse.json({ error: "Use a PNG, JPG or WEBP image." }, { status: 415 });
-  if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) return NextResponse.json({ error: "Image must be smaller than 8 MB." }, { status: 413 });
-
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const base64Image = bytes.toString("base64");
+  const files: { label: string; file: File }[] = [];
+  for (const key of REQUIRED) {
+    const file = form.get(key);
+    if (!(file instanceof File) || file.size <= 0) return NextResponse.json({ error: `The ${key.toUpperCase()} screenshot is required.` }, { status: 400 });
+    files.push({ label: key.toUpperCase(), file });
+  }
+  for (const key of OPTIONAL) {
+    const file = form.get(key);
+    if (file instanceof File && file.size > 0) files.push({ label: key === "m15Detail" ? "M15 DETAIL" : "SPREAD / SERVER TIME", file });
+  }
+  let totalBytes = 0;
+  for (const { label, file } of files) {
+    if (!ALLOWED_TYPES.has(file.type)) return NextResponse.json({ error: `${label}: use PNG, JPG or WEBP.` }, { status: 415 });
+    if (file.size > MAX_IMAGE_BYTES) return NextResponse.json({ error: `${label}: each image must be 5 MB or smaller.` }, { status: 413 });
+    totalBytes += file.size;
+  }
+  if (totalBytes > MAX_TOTAL_BYTES) return NextResponse.json({ error: "The complete upload must be 18 MB or smaller. Compress the screenshots and retry." }, { status: 413 });
 
   try {
+    const imageParts = await Promise.all(files.map(async ({ label, file }) => ({
+      text: `Evidence image: ${label}. User-selected symbol: ${symbol}. Market type: ${marketType}.`,
+      inline_data: { mime_type: file.type, data: Buffer.from(await file.arrayBuffer()).toString("base64") }
+    })));
     const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{
-          role: "user",
-          parts: [
-            { text: `Analyze this chart screenshot and return the result as JSON. User-selected symbol: ${symbol}. User-selected timeframe: ${timeframe}. Market type: ${marketType}. These selections are hints, not proof; use UNKNOWN if the image contradicts or does not show them.` },
-            { inline_data: { mime_type: file.type, data: base64Image } }
-          ]
-        }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1,
-          maxOutputTokens: 2200
-        }
+        contents: [{ role: "user", parts: [
+          { text: `Audit this ONE setup as a single evidence package. Required images: H4, M15, M5. Optional images may add detail but do not replace required timeframes. Selected symbol: ${symbol}; market type: ${marketType}. Check symbol consistency, timeframe labels, and chronological linkage across all images.` },
+          ...imageParts
+        ] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 3200 }
       }),
       signal: AbortSignal.timeout(55000)
     });
-
     const payload = await upstream.json();
     if (!upstream.ok) {
       const upstreamError = payload?.error ?? {};
-      console.error("Gemini chart scanner error:", JSON.stringify({
-        status: upstream.status,
-        code: upstreamError.code ?? null,
-        statusText: upstreamError.status ?? null,
-        message: typeof upstreamError.message === "string" ? upstreamError.message.slice(0, 600) : null
-      }));
-      const status = upstream.status === 429 ? 429 : 502;
-      const lowerMessage = String(upstreamError.message || "").toLowerCase();
-      const clientMessage = upstream.status === 429
-        ? "Gemini free-tier limit reached. Please wait for the quota to reset and try again."
-        : upstream.status === 400
-          ? "Gemini could not accept this image request. Check the image format and try again."
-          : upstream.status === 403
-            ? "Gemini API access is unavailable for this key or project. Check Google AI Studio API access."
-            : "The free chart analysis service could not complete the request.";
-      return NextResponse.json({ error: clientMessage, provider: "gemini", quotaLimited: upstream.status === 429 || lowerMessage.includes("quota") }, { status });
+      console.error("Gemini sequence scanner error:", JSON.stringify({ status: upstream.status, message: String(upstreamError.message || "").slice(0, 500) }));
+      if (upstream.status === 429) return NextResponse.json({ error: "Gemini quota/rate limit reached. Wait for the limit to reset and try again.", quotaLimited: true }, { status: 429 });
+      return NextResponse.json({ error: upstream.status === 403 ? "Gemini API access is unavailable for this key or project. Check Google AI Studio." : "The sequence analysis service could not complete the request." }, { status: 502 });
     }
-
-    const raw = payload?.candidates?.[0]?.content?.parts
-      ?.map((part: { text?: string }) => part.text || "")
-      .join("\\n")
-      .trim();
-    if (!raw) throw new Error("Gemini returned no analysis text");
+    const raw = payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("\n").trim();
+    if (!raw) throw new Error("Gemini returned no analysis");
     const analysis = JSON.parse(raw);
-    const validRecommendations = ["BUY", "SELL", "NO_SIGNAL"];
-    if (!validRecommendations.includes(analysis.recommendation)) throw new Error("Invalid model recommendation");
-    if (!Array.isArray(analysis.stages) || !Array.isArray(analysis.visibleEvidence) || !Array.isArray(analysis.unavailableEvidence)) {
-      throw new Error("Incomplete analysis structure");
-    }
+    if (!Array.isArray(analysis.stages) || !Array.isArray(analysis.visibleEvidence) || !Array.isArray(analysis.unavailableEvidence)) throw new Error("Incomplete analysis");
+    const byName = new Map(analysis.stages.map((stage: any) => [stage?.name, stage]));
+    const stages = STAGE_NAMES.map(name => {
+      const stage: any = byName.get(name);
+      const status = ["confirmed", "not_confirmed", "not_visible"].includes(stage?.status) ? stage.status : "not_visible";
+      return { name, status, evidence: typeof stage?.evidence === "string" ? stage.evidence.slice(0, 700) : "No verifiable evidence was returned." };
+    });
+    const confirmed = stages.filter(s => s.status === "confirmed").length;
+    const failed = stages.filter(s => s.status === "not_confirmed").length;
+    const notVisible = stages.filter(s => s.status === "not_visible").length;
+    const confidenceEstimate = Math.round((confirmed / STAGE_NAMES.length) * 100);
+    const confidenceLevel = confidenceEstimate >= 80 ? "HIGH EVIDENCE COVERAGE" : confidenceEstimate >= 50 ? "MODERATE EVIDENCE COVERAGE" : "LOW EVIDENCE COVERAGE";
 
-    // Enforce the safety boundary at the API: screenshot analysis never becomes an EA signal.
     return NextResponse.json({
       ...analysis,
-      recommendation: analysis.recommendation === "BUY" || analysis.recommendation === "SELL" ? "NO_SIGNAL" : analysis.recommendation,
-      confidenceLabel: "IMAGE ESTIMATE ONLY",
+      recommendation: "NO_SIGNAL",
+      symbol: typeof analysis.symbol === "string" ? analysis.symbol : symbol,
+      stages,
+      confidenceEstimate,
+      confidenceLabel: "EVIDENCE COVERAGE ONLY — NOT WIN PROBABILITY",
+      confidenceLevel,
+      confidenceBreakdown: { confirmed, notConfirmed: failed, notVisible, totalChecks: STAGE_NAMES.length },
+      imagesAnalysed: files.map(f => f.label),
       imageAnalysisOnly: true,
       eaQualified: false,
       executionStatus: "NOT_EXECUTED",
       disclaimer: "AI IMAGE ANALYSIS ONLY — NOT EA QUALIFIED — NOT EXECUTED"
     });
   } catch (error) {
-    console.error("Chart scanner request failed:", error instanceof Error ? error.message : "unknown error");
-    return NextResponse.json({ error: "Analysis failed. Try a clearer screenshot or retry shortly." }, { status: 502 });
+    console.error("Sequence scanner failed:", error instanceof Error ? error.message : "unknown error");
+    return NextResponse.json({ error: "Sequence analysis failed. Use clear screenshots with visible timeframe and candle data, then retry." }, { status: 502 });
   }
 }
