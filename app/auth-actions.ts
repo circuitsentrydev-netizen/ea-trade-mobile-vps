@@ -25,12 +25,10 @@ export async function signUpAction(formData: FormData) {
   if (!["CLIENT", "MENTOR_ADMIN"].includes(requestedRole)) redirect("/register?error=Invalid%20account%20type");
 
   const supabase = createSupabaseServerClient();
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://ea-trade-mobile-vps.vercel.app").replace(/\/$/, "");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${appUrl}/auth/callback`,
       data: { display_name: displayName, requested_role: requestedRole }
     }
   });
@@ -39,7 +37,10 @@ export async function signUpAction(formData: FormData) {
     redirect(`/register?error=${message}`);
   }
   if (data.session) redirect("/dashboard");
-  redirect("/login?message=Account%20created.%20Check%20your%20email%20to%20confirm%20your%20account");
+
+  // Supabase returns no session when email confirmation is still enabled.
+  // Do not imply that instant signup worked in that configuration.
+  redirect("/register?error=Instant%20signup%20is%20not%20enabled%20yet.%20Please%20contact%20support.");
 }
 
 export async function signOutAction() {
