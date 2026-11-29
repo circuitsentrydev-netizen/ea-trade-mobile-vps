@@ -7,7 +7,7 @@ A mobile-first Progressive Web App for managing MetaTrader 5 Expert Advisor host
 - Tailwind CSS
 - Supabase Auth, PostgreSQL and private Storage
 - Vercel deployment
-- Windows MT5 execution worker planned for Phase 2
+- Windows MT5 execution worker integration scaffolded; terminal execution remains disabled until a worker host is installed and verified
 
 ## Run in Codespaces
 ```bash
@@ -28,7 +28,15 @@ npx supabase migration list --linked
 
 This is a read-only status check. Do not run `supabase db push` unless a new, reviewed migration is intentionally ready to deploy.
 
+## Windows MT5 worker readiness
+
+The dashboard now shows Start/Stop controls on each account card. They are deliberately disabled unless an authenticated Windows worker has sent a heartbeat within the last 90 seconds. The app does not mark a queued request as RUNNING.
+
+The heartbeat endpoint is `POST /api/worker/heartbeat` and requires `Authorization: Bearer <MT5_WORKER_TOKEN>`. Configure `MT5_WORKER_TOKEN` as a server-only Vercel secret and on the Windows worker. The heartbeat table is private to the service role. A heartbeat alone is not an execution acknowledgement; the production worker must also claim jobs, safely launch/stop terminal instances, report job results, and emit telemetry before real hosting is enabled.
+
+**Important:** This repository change does not install a Windows host or make MT5 terminals run by itself. Until the Windows worker is deployed and verified end-to-end, the UI correctly reports "Worker not connected" and blocks control requests.
+
 ## Safety and execution
-Mock mode is a workflow simulator only. It must never connect to a broker, submit orders, or execute real trades. Real MT5 execution requires a separately deployed Windows worker, authenticated queue polling, and operational safeguards.
+Mock mode is a workflow simulator only. It must never connect to a broker, submit orders, or execute real trades. Real MT5 execution requires a separately deployed Windows worker, authenticated queue polling, secure credential handling, terminal lifecycle management, and operational safeguards.
 
 Free hosting tiers have quotas and limits; ongoing zero-cost hosting is not guaranteed.
