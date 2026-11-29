@@ -43,8 +43,6 @@ export function ChartScanner() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => () => { Object.values(previews).forEach(url => url && URL.revokeObjectURL(url)); }, [previews]);
-
   function chooseFile(slot: Slot, next: File | null) {
     setAnalysis(null); setError("");
     const old = previews[slot];
