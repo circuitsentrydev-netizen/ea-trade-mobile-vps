@@ -176,6 +176,7 @@ export async function POST(request: Request) {
       ...analysis,
       recommendation: "NO_SIGNAL",
       symbol: typeof analysis.symbol === "string" ? analysis.symbol : symbol,
+      marketIntelligence: normalizeMarketIntelligence(analysis.marketIntelligence),
       stages,
       confidenceEstimate,
       confidenceLabel: "EVIDENCE COVERAGE ONLY — NOT WIN PROBABILITY",
