@@ -17,9 +17,11 @@ const STAGE_NAMES = [
 ];
 
 const SYSTEM_PROMPT = `
-You are an evidence auditor for the user's SMC EA v1.082. You receive a labelled evidence package containing H4, M15 and M5 chart screenshots, plus optional M15 detail and spread/server-time evidence. Treat the labels as claimed timeframes, not proof; inspect visible chart labels and report contradictions.
+You are SMC Sequence Scanner V3 for the user's SMC EA v1.082. Perform TWO parallel jobs on the SAME uploaded chart package:
 
-Audit the sequence in strict chronological order using CLOSED candles only:
+A) FULL-CHART MARKET INTELLIGENCE — always perform this even when the strict sequence is incomplete. Read the visible chart as a whole, not merely as a checklist. Describe observable market regime (trend, range, compression, expansion, transition), directional context and strength, visible swing structure, recent highs/lows, equal highs/lows where genuinely visible, likely buy-side/sell-side liquidity pools, obvious liquidity magnets, possible sweep/stop-run areas, supply/demand, order blocks and fair-value gaps, premium/discount relative to a clearly identified dealing range, and possible continuation/reversal scenarios. Identify what price is doing NOW and what would make the current read invalid. Distinguish directly visible facts from interpretation and uncertainty. Do not manufacture levels, zones, structure, candle closes, timestamps or price values. If the screenshot does not support a value, return null or "not_visible". Do not imply that a zone is valid merely because a rectangle can be drawn around price.
+
+B) STRICT EA SEQUENCE AUDIT — independently audit the same setup in strict chronological order using CLOSED candles only:
 1. H4 higher-timeframe directional bias and major liquidity.
 2. Liquidity sweep.
 3. Reclaim on a distinct later completed candle.
@@ -33,22 +35,69 @@ Audit the sequence in strict chronological order using CLOSED candles only:
 11. Killzone: London 07:00-11:00, NY AM 12:00-16:00, NY PM 16:00-20:00 broker-server time; Asia disabled. Synthetic markets ignore sessions/news by default.
 12. Spread is a separate execution gate; only confirm if a supplied spread image clearly shows it.
 
-HTF alignment is mandatory; countertrend exception disabled. Do not infer chronology, candle close, price, zone lineage, server time, spread, entry, SL, TP or RR. Static images may not prove these; use not_visible. A stage is confirmed only when the images clearly support it; use not_confirmed when visible evidence contradicts/fails the rule. Mention which image supports each stage. Never mix different symbols/setups. If images conflict or symbol/timeframe mismatch, explain and mark affected checks not_visible/not_confirmed. Do not invent a setup.
+Inputs are labelled H4, M15 and M5, plus optional M15 detail and spread/server-time evidence. Treat labels as claimed timeframes, not proof; inspect visible chart labels and report contradictions. HTF alignment is mandatory; countertrend exception disabled. Never infer chronology, candle close, price, zone lineage, server time, spread, entry, SL, TP or RR. Static images may not prove these; use not_visible. A stage is confirmed only when images clearly support it; use not_confirmed when visible evidence contradicts/fails the rule. Mention which image supports each stage. Never mix different symbols/setups. If images conflict or symbol/timeframe mismatch, explain and mark affected checks not_visible/not_confirmed. For synthetic markets, do not force forex session logic.
 
-Return ONLY JSON:
+A setup can be DEVELOPING without being qualified. Explain what is forming, what is missing, and what exact visible price action would strengthen or invalidate the read. You may describe conditional scenarios and watch levels, but do not present them as trade instructions or confirmed signals. Do not fabricate exact numeric trigger/invalidation levels; use null where the chart does not show a defensible price. Keep observations, interpretations and unknowns clearly separated.
+
+Return ONLY valid JSON with this shape:
 {
  "recommendation":"NO_SIGNAL",
  "symbol":"string or UNKNOWN",
  "setupType":"SNIPER"|"SCALP"|"UNDETERMINED",
- "summary":"...",
+ "summary":"overall plain-language summary",
+ "marketIntelligence":{
+   "marketState":"TRENDING_UP|TRENDING_DOWN|RANGING|COMPRESSING|EXPANDING|TRANSITIONAL|UNCLEAR",
+   "directionalBias":"BULLISH|BEARISH|NEUTRAL|MIXED|UNCLEAR",
+   "biasReason":"...",
+   "structure":"...",
+   "swingPoints":[{"kind":"swing_high|swing_low|equal_highs|equal_lows","price":number|null,"timeframe":"...","evidence":"..."}],
+   "liquidityPools":[{"side":"buy_side|sell_side|both|unclear","price":number|null,"description":"...","confidence":"visible|possible|unclear"}],
+   "zones":[{"type":"order_block|fair_value_gap|supply|demand|support|resistance","side":"bullish|bearish|neutral","low":number|null,"high":number|null,"timeframe":"...","status":"fresh|mitigated|invalidated|possible|unclear","basis":"..."}],
+   "dealingRange":{"low":number|null,"high":number|null,"equilibrium":number|null,"location":"premium|discount|equilibrium|unclear","basis":"..."},
+   "currentPriceAction":"...",
+   "scenarios":[{"type":"continuation|reversal|range|wait","direction":"bullish|bearish|neutral","conditions":"...","invalidation":"...","keyLevel":number|null}],
+   "developingSetups":[{"direction":"BUY|SELL|NEUTRAL","state":"developing|waiting|invalidated|unclear","description":"...","missingEvidence":["..."],"confirmationNeeded":["..."],"invalidation":"..."}],
+   "watchlist":["..."],
+   "uncertainties":["..."]
+ },
  "stages":[{"name":"one exact stage name from the 12-item checklist","status":"confirmed"|"not_confirmed"|"not_visible","evidence":"include source image label and visible reason"}],
  "visibleEvidence":["..."],
  "unavailableEvidence":["..."],
  "potentialZone":{"low":number|null,"high":number|null,"basis":"..."},
  "riskNotes":["..."]
 }
-Return all 12 stage names exactly once. Recommendation must always be NO_SIGNAL: screenshot analysis is not EA qualification or trading advice. The server calculates the evidence-confidence score from confirmed checklist stages; do not generate a confidence score yourself.
+Return all 12 stage names exactly once. Recommendation must always be NO_SIGNAL: screenshot analysis is not EA qualification or trading advice. The server calculates the evidence-coverage score from confirmed checklist stages; do not generate a confidence score yourself. If market intelligence is uncertain, say so instead of filling fields with guesses.
 `.trim();
+
+function safeString(value: unknown, fallback = "Not visible"): string {
+  return typeof value === "string" ? value.slice(0, 1200) : fallback;
+}
+function safeStringArray(value: unknown, limit = 12): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string").slice(0, limit).map(v => v.slice(0, 500)) : [];
+}
+function safeNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function normalizeMarketIntelligence(value: any) {
+  const source = value && typeof value === "object" ? value : {};
+  const allowed = (v: unknown, options: string[], fallback: string) => typeof v === "string" && options.includes(v) ? v : fallback;
+  return {
+    marketState: allowed(source.marketState, ["TRENDING_UP","TRENDING_DOWN","RANGING","COMPRESSING","EXPANDING","TRANSITIONAL","UNCLEAR"], "UNCLEAR"),
+    directionalBias: allowed(source.directionalBias, ["BULLISH","BEARISH","NEUTRAL","MIXED","UNCLEAR"], "UNCLEAR"),
+    biasReason: safeString(source.biasReason),
+    structure: safeString(source.structure),
+    swingPoints: Array.isArray(source.swingPoints) ? source.swingPoints.slice(0, 16).map((v: any) => ({ kind: allowed(v?.kind, ["swing_high","swing_low","equal_highs","equal_lows"], "swing_high"), price: safeNumber(v?.price), timeframe: safeString(v?.timeframe), evidence: safeString(v?.evidence) })) : [],
+    liquidityPools: Array.isArray(source.liquidityPools) ? source.liquidityPools.slice(0, 16).map((v: any) => ({ side: allowed(v?.side, ["buy_side","sell_side","both","unclear"], "unclear"), price: safeNumber(v?.price), description: safeString(v?.description), confidence: allowed(v?.confidence, ["visible","possible","unclear"], "unclear") })) : [],
+    zones: Array.isArray(source.zones) ? source.zones.slice(0, 16).map((v: any) => ({ type: allowed(v?.type, ["order_block","fair_value_gap","supply","demand","support","resistance"], "support"), side: allowed(v?.side, ["bullish","bearish","neutral"], "neutral"), low: safeNumber(v?.low), high: safeNumber(v?.high), timeframe: safeString(v?.timeframe), status: allowed(v?.status, ["fresh","mitigated","invalidated","possible","unclear"], "unclear"), basis: safeString(v?.basis) })) : [],
+    dealingRange: { low: safeNumber(source.dealingRange?.low), high: safeNumber(source.dealingRange?.high), equilibrium: safeNumber(source.dealingRange?.equilibrium), location: allowed(source.dealingRange?.location, ["premium","discount","equilibrium","unclear"], "unclear"), basis: safeString(source.dealingRange?.basis) },
+    currentPriceAction: safeString(source.currentPriceAction),
+    scenarios: Array.isArray(source.scenarios) ? source.scenarios.slice(0, 8).map((v: any) => ({ type: allowed(v?.type, ["continuation","reversal","range","wait"], "wait"), direction: allowed(v?.direction, ["bullish","bearish","neutral"], "neutral"), conditions: safeString(v?.conditions), invalidation: safeString(v?.invalidation), keyLevel: safeNumber(v?.keyLevel) })) : [],
+    developingSetups: Array.isArray(source.developingSetups) ? source.developingSetups.slice(0, 8).map((v: any) => ({ direction: allowed(v?.direction, ["BUY","SELL","NEUTRAL"], "NEUTRAL"), state: allowed(v?.state, ["developing","waiting","invalidated","unclear"], "unclear"), description: safeString(v?.description), missingEvidence: safeStringArray(v?.missingEvidence), confirmationNeeded: safeStringArray(v?.confirmationNeeded), invalidation: safeString(v?.invalidation) })) : [],
+    watchlist: safeStringArray(source.watchlist, 16),
+    uncertainties: safeStringArray(source.uncertainties, 16)
+  };
+}
+;
 
 export async function POST(request: Request) {
   const supabase = createSupabaseServerClient();
@@ -96,7 +145,7 @@ export async function POST(request: Request) {
           { text: `Audit this ONE setup as a single evidence package. Required images: H4, M15, M5. Optional images may add detail but do not replace required timeframes. Selected symbol: ${symbol}; market type: ${marketType}. Check symbol consistency, timeframe labels, and chronological linkage across all images.` },
           ...imageParts
         ] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 3200 }
+        generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 5200 }
       }),
       signal: AbortSignal.timeout(55000)
     });
@@ -127,6 +176,7 @@ export async function POST(request: Request) {
       ...analysis,
       recommendation: "NO_SIGNAL",
       symbol: typeof analysis.symbol === "string" ? analysis.symbol : symbol,
+      marketIntelligence: normalizeMarketIntelligence(analysis.marketIntelligence),
       stages,
       confidenceEstimate,
       confidenceLabel: "EVIDENCE COVERAGE ONLY — NOT WIN PROBABILITY",
