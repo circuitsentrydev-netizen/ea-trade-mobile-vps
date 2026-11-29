@@ -1,130 +1,62 @@
 import Link from "next/link";
-import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, Bot, ChevronDown,
-  CircleHelp, Command, Cpu, Gauge, LayoutDashboard, LifeBuoy,
-  Plus, Radio, Settings2, ShieldCheck, Signal, Sparkles, WalletCards
-} from "lucide-react";
+import { Activity, ArrowRight, Bot, CheckCircle2, Command, Globe2, LockKeyhole, Radio, ShieldCheck, Zap } from "lucide-react";
 
-const metrics = [
-  { label: "Total equity", value: "$10,482.60", change: "+4.82%", positive: true, icon: WalletCards },
-  { label: "Running instances", value: "02", change: "1 demo · 1 live", positive: true, icon: Cpu },
-  { label: "Execution health", value: "98.6%", change: "Sample telemetry", positive: true, icon: Signal },
-  { label: "Queued jobs", value: "01", change: "Worker not connected", positive: false, icon: Activity }
+const features = [
+  { icon: Bot, title: "One place for every EA", copy: "Organise your MT5 accounts, robot builds and hosting requests from a single workspace." },
+  { icon: Activity, title: "Know what is happening", copy: "Follow execution status, worker jobs and your trading-system journal without confusing sample data for live activity." },
+  { icon: Radio, title: "Mentor signal workspace", copy: "Mentors can apply for access to publish signals; clients can follow approved mentor feeds." },
+  { icon: LockKeyhole, title: "Account-first security", copy: "Role-based access and encrypted credential storage are designed into the platform." }
 ];
-
-const activity = [
-  { time: "12:42:13", title: "Qualified setup", detail: "SMC-7F2A · XAUUSD · M5", status: "PENDING", tone: "amber" },
-  { time: "12:42:11", title: "Structure break", detail: "Bullish CHoCH confirmed", status: "PASSED", tone: "green" },
-  { time: "12:42:08", title: "Liquidity sweep", detail: "Buy-side liquidity reclaimed", status: "PASSED", tone: "green" }
-];
-
-const nav = [
-  { label: "Overview", href: "/", icon: LayoutDashboard, active: true },
-  { label: "Telemetry", href: "/dashboard/telemetry", icon: Activity },
-  { label: "Mentor workspace", href: "/dashboard/mentor", icon: ShieldCheck },
-  { label: "Account settings", href: "/dashboard/account", icon: Settings2 }
-];
-
-function Metric({ item }: { item: (typeof metrics)[number] }) {
-  const Icon = item.icon;
-  return <article className="metric-card">
-    <div className="flex items-center justify-between">
-      <p className="text-sm text-slate-400">{item.label}</p>
-      <span className="icon-tile"><Icon size={17} /></span>
-    </div>
-    <p className="mt-5 text-[1.8rem] font-semibold tracking-tight text-white">{item.value}</p>
-    <p className={`mt-2 flex items-center gap-1.5 text-xs ${item.positive ? "text-emerald-400" : "text-amber-300"}`}>
-      {item.positive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{item.change}
-    </p>
-  </article>;
-}
-
-function StatusPill({ children, tone = "green" }: { children: React.ReactNode; tone?: "green" | "amber" | "blue" }) {
-  return <span className={`status-pill status-${tone}`}><span className="status-dot" />{children}</span>;
-}
 
 export default function HomePage() {
-  return <div className="app-shell">
-    <aside className="desktop-sidebar">
-      <Link href="/" className="brand-lockup">
-        <span className="brand-mark"><Command size={21} /></span>
-        <span><strong>EA Trade</strong><small>HOSTING CONSOLE</small></span>
+  return <main className="min-h-screen overflow-hidden bg-[#080d16] text-slate-100">
+    <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
+      <Link href="/" className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-300/20 bg-blue-400/10 text-blue-200"><Command size={21}/></span>
+        <span><strong className="block text-sm tracking-wide text-white">EA TRADE</strong><span className="mt-0.5 block text-[9px] font-semibold tracking-[.22em] text-slate-500">MOBILE VPS PLATFORM</span></span>
       </Link>
-      <div className="sidebar-label">WORKSPACE</div>
-      <nav className="sidebar-nav" aria-label="Main navigation">
-        {nav.map(({ label, href, icon: Icon, active }) => <Link key={label} href={href} className={active ? "nav-link nav-link-active" : "nav-link"}>
-          <Icon size={18} strokeWidth={1.8} />{label}
-        </Link>)}
+      <nav className="flex items-center gap-2 sm:gap-3">
+        <span className="hidden items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-[11px] text-slate-400 sm:inline-flex"><Globe2 size={13}/> South Africa · ZAR</span>
+        <Link href="/login" className="rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/5">Sign in</Link>
+        <Link href="/register" className="rounded-lg bg-blue-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-950/40 transition hover:bg-blue-400">Create account <ArrowRight className="ml-1 inline" size={13}/></Link>
       </nav>
-      <div className="sidebar-bottom">
-        <div className="help-card"><span className="help-icon"><LifeBuoy size={17}/></span><strong>Need a hand?</strong><p>Explore the platform guide and setup steps.</p><Link href="/help">Visit help centre <span>↗</span></Link></div>
-        <div className="sidebar-user"><div className="avatar">FF</div><div className="min-w-0"><strong>Workspace preview</strong><small>Demo environment</small></div><ChevronDown size={15} className="ml-auto text-slate-500"/></div>
-      </div>
-    </aside>
+    </header>
 
-    <main className="main-panel">
-      <header className="topbar">
-        <div className="flex items-center gap-2 text-sm text-slate-400"><span className="hidden sm:inline">Workspace</span><span className="hidden sm:inline text-slate-600">/</span><span className="font-medium text-slate-200">Overview</span></div>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <StatusPill tone="amber">SIMULATION MODE</StatusPill>
-          <button className="top-icon" aria-label="Notifications"><Bell size={18}/><i /></button>
-          <div className="top-avatar">FF</div>
+    <section className="relative mx-auto grid min-h-[640px] w-full max-w-7xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.08fr_.92fr] lg:px-10 lg:pb-28 lg:pt-20">
+      <div className="pointer-events-none absolute -left-40 top-0 h-[520px] w-[520px] rounded-full bg-blue-600/10 blur-[120px]"/>
+      <div className="relative">
+        <div className="inline-flex items-center gap-2 rounded-full border border-blue-300/15 bg-blue-300/[0.06] px-3 py-2 text-[10px] font-bold tracking-[.16em] text-blue-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> BUILT FOR TRADERS AND MENTORS</div>
+        <h1 className="mt-7 max-w-3xl text-[2.8rem] font-semibold leading-[1.06] tracking-[-.055em] text-white sm:text-6xl lg:text-[4.4rem]">Your trading systems.<br/><span className="bg-gradient-to-r from-blue-300 via-sky-200 to-slate-100 bg-clip-text text-transparent">One control centre.</span></h1>
+        <p className="mt-7 max-w-xl text-sm leading-7 text-slate-400 sm:text-base sm:leading-8">A focused workspace for Expert Advisor hosting, MT5 account management and mentor-led trading signals. Designed for clear status, safer access and mobile-first control.</p>
+        <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <Link href="/register" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-500 px-6 text-sm font-semibold text-white shadow-xl shadow-blue-950/40 transition hover:-translate-y-0.5 hover:bg-blue-400">Get started <ArrowRight size={16}/></Link>
+          <Link href="/login" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/10 bg-white/[0.025] px-6 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.06]">I already have an account</Link>
         </div>
-      </header>
-
-      <div className="page-content">
-        <section className="page-heading">
-          <div><p className="eyebrow">MONITORING CENTRE</p><h1>Good afternoon.</h1><p className="mt-2 text-sm text-slate-400">Here’s what’s happening across your trading workspace.</p></div>
-          <Link href="/dashboard/instances/new" className="primary-button"><Plus size={17}/> Add robot</Link>
-        </section>
-
-        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {metrics.map((item) => <Metric key={item.label} item={item}/>)}
-        </section>
-
-        <section className="mt-6 grid gap-5 2xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.85fr)]">
-          <div className="surface-card overflow-hidden">
-            <div className="section-header"><div><p className="eyebrow">YOUR ENVIRONMENT</p><h2>Hosted robots</h2></div><Link href="/dashboard/instances" className="text-sm font-medium text-blue-400 hover:text-blue-300">View all <span>→</span></Link></div>
-            <div className="robot-row">
-              <div className="robot-symbol"><Bot size={22}/></div>
-              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3>SMC Sniper Scalp</h3><StatusPill>RUNNING</StatusPill></div><p className="mt-1.5 text-xs text-slate-400">Build v1.06 <span className="mx-1.5 text-slate-600">·</span> XAUUSD <span className="mx-1.5 text-slate-600">·</span> M5</p><p className="mt-2 text-[11px] text-slate-500">Demo instance · sample values</p></div>
-              <div className="hidden text-right sm:block"><p className="text-xs text-slate-500">Account equity</p><p className="mt-1 font-semibold text-white">$10,482.60</p><p className="mt-1 text-xs text-emerald-400">+$482.60</p></div>
-              <button className="more-button" aria-label="Robot options">···</button>
-            </div>
-            <div className="robot-row">
-              <div className="robot-symbol robot-symbol-muted"><Bot size={22}/></div>
-              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3>Volatility Guardian</h3><StatusPill tone="amber">STOPPED</StatusPill></div><p className="mt-1.5 text-xs text-slate-400">Build v0.9 <span className="mx-1.5 text-slate-600">·</span> Volatility 75 <span className="mx-1.5 text-slate-600">·</span> M1</p><p className="mt-2 text-[11px] text-slate-500">Demo instance · sample values</p></div>
-              <div className="hidden text-right sm:block"><p className="text-xs text-slate-500">Last known equity</p><p className="mt-1 font-semibold text-white">$2,500.00</p><p className="mt-1 text-xs text-slate-500">No active session</p></div>
-              <button className="more-button" aria-label="Robot options">···</button>
-            </div>
-            <div className="px-5 py-4"><Link href="/dashboard/instances/new" className="add-row"><Plus size={16}/> Connect another robot</Link></div>
-          </div>
-
-          <div className="surface-card">
-            <div className="section-header"><div><p className="eyebrow">SYSTEM STATUS</p><h2>Infrastructure</h2></div><span className="icon-tile"><Gauge size={17}/></span></div>
-            <div className="px-5 pb-5">
-              <div className="infra-status"><span className="infra-icon"><Cpu size={18}/></span><div className="flex-1"><strong>VPS execution worker</strong><p>Phase 2 connection pending</p></div><StatusPill tone="amber">OFFLINE</StatusPill></div>
-              <div className="infra-status"><span className="infra-icon"><ShieldCheck size={18}/></span><div className="flex-1"><strong>Application security</strong><p>Authentication setup in progress</p></div><StatusPill tone="blue">SETUP</StatusPill></div>
-              <div className="infra-status"><span className="infra-icon"><Radio size={18}/></span><div className="flex-1"><strong>Execution mode</strong><p>No broker connection is active</p></div><StatusPill tone="amber">MOCK</StatusPill></div>
-              <div className="mt-4 rounded-xl border border-blue-400/15 bg-blue-400/[0.06] p-3.5"><div className="flex items-center gap-2 text-sm font-medium text-blue-200"><Sparkles size={15}/> Getting started</div><p className="mt-1.5 text-xs leading-5 text-slate-400">Connect Supabase to enable secure sign-in, account storage and mentor licensing.</p><Link href="/setup" className="mt-2 inline-flex text-xs font-semibold text-blue-300">Setup checklist →</Link></div>
-            </div>
-          </div>
-        </section>
-
-        <section className="surface-card mt-5">
-          <div className="section-header"><div><p className="eyebrow">STATE ENGINE JOURNAL</p><h2>Latest SMC activity</h2><p className="mt-1 text-xs text-slate-500">Illustrative events only · not live market signals</p></div><Link href="/dashboard/telemetry" className="text-sm font-medium text-blue-400">Open journal →</Link></div>
-          <div className="divide-y divide-white/[0.055]">
-            {activity.map((event, index) => <div key={event.time} className="flex items-center gap-3 px-5 py-4 sm:gap-4">
-              <span className="event-index">{String(index + 1).padStart(2,"0")}</span>
-              <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-200">{event.title}</p><p className="mt-1 truncate text-xs text-slate-500">{event.detail}</p></div>
-              <span className={event.tone === "green" ? "event-state event-state-green" : "event-state event-state-amber"}>{event.status}</span>
-              <time className="hidden font-mono text-xs text-slate-500 sm:block">{event.time} UTC</time>
-            </div>)}
-          </div>
-        </section>
-
-        <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-400/10 bg-amber-400/[0.045] px-4 py-3 text-xs leading-5 text-slate-400"><CircleHelp size={15} className="mt-0.5 shrink-0 text-amber-300"/> This preview uses illustrative sample data. Robot controls are not connected to a trading terminal, and no orders can be placed from this dashboard.</div>
+        <div className="mt-9 flex flex-wrap gap-x-5 gap-y-3 text-[11px] text-slate-500"><span className="inline-flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-400"/> Client registration</span><span className="inline-flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-400"/> Mentor applications</span><span className="inline-flex items-center gap-2"><CheckCircle2 size={14} className="text-emerald-400"/> ZAR-ready locale</span></div>
       </div>
-    </main>
-  </div>;
+
+      <div className="relative mx-auto w-full max-w-[520px]">
+        <div className="absolute -inset-8 rounded-[36px] bg-blue-500/10 blur-3xl"/>
+        <div className="relative overflow-hidden rounded-[25px] border border-white/10 bg-[#101a2a] shadow-2xl shadow-black/50">
+          <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4"><div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-400/10 text-blue-200"><Command size={16}/></span><div><strong className="block text-xs text-white">Workspace preview</strong><span className="text-[9px] text-slate-500">PRODUCT OVERVIEW</span></div></div><span className="rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-2.5 py-1 text-[9px] font-semibold text-emerald-300">MOCK MODE</span></div>
+          <div className="p-5 sm:p-6">
+            <div className="flex items-start justify-between"><div><p className="text-[10px] font-semibold tracking-[.16em] text-slate-500">CONTROL CENTRE</p><h2 className="mt-2 text-xl font-semibold text-white">A clearer view of your EAs.</h2></div><span className="rounded-xl border border-blue-300/15 bg-blue-400/[0.07] p-2.5 text-blue-200"><Zap size={18}/></span></div>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><p className="text-[10px] text-slate-500">Robot instances</p><p className="mt-2 text-2xl font-semibold text-white">Your EAs</p><p className="mt-1 text-[10px] text-slate-500">Account-linked status</p></div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><p className="text-[10px] text-slate-500">Signal workspace</p><p className="mt-2 text-2xl font-semibold text-white">Mentors</p><p className="mt-1 text-[10px] text-slate-500">Approved signal feeds</p></div>
+            </div>
+            <div className="mt-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-200">Platform components</span><span className="text-[9px] text-slate-500">PREVIEW</span></div>{[{name:"Account management",icon:ShieldCheck},{name:"Execution telemetry",icon:Activity},{name:"Mentor signal feed",icon:Radio}].map(({name,icon:Icon})=><div key={name} className="mt-4 flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-400/[0.08] text-blue-200"><Icon size={15}/></span><span className="flex-1 text-[11px] text-slate-300">{name}</span><CheckCircle2 size={14} className="text-emerald-400"/></div>)}</div>
+            <p className="mt-4 text-center text-[9px] leading-5 text-slate-500">Illustrative product preview — no live account balances or trades are shown.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section className="border-y border-white/[0.06] bg-white/[0.015]">
+      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10"><div className="max-w-xl"><p className="text-[10px] font-bold tracking-[.2em] text-blue-300">THE WORKSPACE</p><h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">Everything organised. Nothing pretending to be live.</h2><p className="mt-3 text-sm leading-7 text-slate-400">Start with a client account or apply for mentor access. Sample mode is clearly labelled until a real execution worker is connected.</p></div>
+        <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{features.map(({icon:Icon,title,copy})=><article key={title} className="rounded-2xl border border-white/[0.07] bg-[#0d1522] p-5"><span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-300/15 bg-blue-400/[0.07] text-blue-200"><Icon size={19}/></span><h3 className="mt-5 text-sm font-semibold text-white">{title}</h3><p className="mt-2 text-xs leading-6 text-slate-400">{copy}</p></article>)}</div>
+      </div>
+    </section>
+    <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-[10px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10"><span>© {new Date().getFullYear()} EA Trade Mobile VPS</span><span>South Africa · ZAR display preference · Mock mode until worker activation</span><div className="flex gap-4"><Link href="/login" className="hover:text-white">Sign in</Link><Link href="/register" className="hover:text-white">Create account</Link></div></footer>
+  </main>;
 }
