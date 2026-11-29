@@ -4,6 +4,7 @@ import { Activity, ArrowUpRight, Bot, LogOut, Plus, Radio, ShieldCheck, Square, 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { signOutAction } from "@/app/auth-actions";
 import { requestInstanceAction } from "@/app/dashboard/instances/control-actions";
+import { getMt5WorkerStatus } from "@/lib/worker/status";
 
 type Account = { id: string; label: string; broker_server: string; account_mode: string; symbol: string; timeframe: string; status: string };
 
@@ -17,6 +18,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
     supabase.from("trading_signals").select("id", { count: "exact", head: true }).eq("status", "ACTIVE"),
     supabase.from("vps_jobs").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("status", "PENDING")
   ]);
+  const worker = await getMt5WorkerStatus();
   const name = profile?.display_name || user.email?.split("@")[0] || "Trader";
   const robots = (accounts ?? []) as Account[];
   const running = robots.filter(a => a.status === "RUNNING").length;
@@ -48,6 +50,6 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
       </article>)}</div>}
     </section>
     <section className="mt-7 grid gap-3 sm:grid-cols-3">{cards.map(({href,label,detail,icon:Icon,value})=><Link key={href} href={href} className="surface-card flex items-center gap-3 p-4 transition hover:border-blue-400/30"><span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-400/15 bg-blue-400/[0.08] text-blue-300"><Icon size={19}/></span><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-100">{label}</strong><span className="mt-1 block text-[11px] text-slate-400">{detail}</span></span><span className="text-sm font-semibold text-slate-300">{value}</span></Link>)}</section>
-    <div className="mt-6 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] p-4 text-xs leading-5 text-amber-100/80"><ShieldCheck size={15} className="mt-0.5 shrink-0"/> Start and stop buttons create authenticated VPS jobs. A Windows MT5 worker must process them; queued is not confirmation that a terminal has started or stopped. This dashboard does not place live trades.</div>
+    <div className={`mt-6 flex items-start gap-2 rounded-xl border p-4 text-xs leading-5 ${worker.online ? "border-emerald-400/15 bg-emerald-400/[0.05] text-emerald-100/80" : "border-amber-400/15 bg-amber-400/[0.05] text-amber-100/80"}`}><ShieldCheck size={15} className="mt-0.5 shrink-0"/> Windows MT5 worker: {worker.online ? "Online — requests can be submitted and will await worker confirmation." : "Not connected — Start and Stop controls are visible but disabled until the Windows worker is installed and sending authenticated heartbeats."} A queued request is never shown as a running terminal.</div>
   </main>;
 }
