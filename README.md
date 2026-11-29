@@ -1,4 +1,4 @@
-# EA Trade Mobile VPS
+# Ea Fab
 
 A mobile-first Progressive Web App for managing MetaTrader 5 Expert Advisor hosting, mentor-issued access keys, VPS job orchestration, and SMC telemetry.
 
