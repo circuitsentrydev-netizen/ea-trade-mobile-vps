@@ -29,7 +29,10 @@ export async function requestInstanceAction(formData: FormData) {
     .eq("id", accountId).eq("owner_id", user.id).maybeSingle();
   if (accountError || !account) redirect("/dashboard/instances?error=Account%20not%20found");
 
-  if (["QUEUED", "COMPILING"].includes(account.status)) {\n    redirect("/dashboard/instances?message=A%20control%20request%20is%20already%20processing");\n  }\n  if (intent === "START_INSTANCE" && account.status === "RUNNING") {
+  if (["QUEUED", "COMPILING"].includes(account.status)) {
+    redirect("/dashboard/instances?message=A%20control%20request%20is%20already%20processing");
+  }
+  if (intent === "START_INSTANCE" && account.status === "RUNNING") {
     redirect("/dashboard/instances?message=This%20instance%20is%20already%20running");
   }
   if (intent === "STOP_INSTANCE" && account.status === "STOPPED") {
