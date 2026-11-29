@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         input: [{
           role: "user",
           content: [
-            { type: "input_text", text: `Analyze this chart screenshot. User-selected symbol: ${symbol}. User-selected timeframe: ${timeframe}. Market type: ${marketType}. These selections are hints, not proof; use UNKNOWN if the image contradicts or does not show them.` },
+            { type: "input_text", text: `Analyze this chart screenshot and return the result as JSON. User-selected symbol: ${symbol}. User-selected timeframe: ${timeframe}. Market type: ${marketType}. These selections are hints, not proof; use UNKNOWN if the image contradicts or does not show them.` },
             { type: "input_image", image_url: dataUrl, detail: "high" }
           ]
         }],
