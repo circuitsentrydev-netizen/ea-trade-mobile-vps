@@ -25,7 +25,7 @@ export async function signUpAction(formData: FormData) {
   if (!["CLIENT", "MENTOR_ADMIN"].includes(requestedRole)) redirect("/register?error=Invalid%20account%20type");
 
   const supabase = createSupabaseServerClient();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://ea-trade-mobile-vps.vercel.app").replace(/\/$/, "");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -34,9 +34,12 @@ export async function signUpAction(formData: FormData) {
       data: { display_name: displayName, requested_role: requestedRole }
     }
   });
-  if (error) redirect("/register?error=Unable%20to%20create%20your%20account.%20Please%20try%20again");
+  if (error) {
+    const message = encodeURIComponent(error.message || "Unable to create your account");
+    redirect(`/register?error=${message}`);
+  }
   if (data.session) redirect("/dashboard");
-  redirect("/login?message=Check%20your%20email%20to%20confirm%20your%20account");
+  redirect("/login?message=Account%20created.%20Check%20your%20email%20to%20confirm%20your%20account");
 }
 
 export async function signOutAction() {
