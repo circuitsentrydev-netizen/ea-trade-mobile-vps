@@ -13,7 +13,7 @@ export default function HomePage() {
     <header className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
       <Link href="/" className="flex items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-300/20 bg-blue-400/10 text-blue-200"><Command size={21}/></span>
-        <span><strong className="block text-sm tracking-wide text-white">EA TRADE</strong><span className="mt-0.5 block text-[9px] font-semibold tracking-[.22em] text-slate-500">MOBILE VPS PLATFORM</span></span>
+        <span><strong className="block text-sm tracking-wide text-white">Ea Fab</strong><span className="mt-0.5 block text-[9px] font-semibold tracking-[.22em] text-slate-500">TRADING CONTROL CENTRE</span></span>
       </Link>
       <nav className="flex items-center gap-2 sm:gap-3">
         <span className="hidden items-center gap-1.5 rounded-full border border-white/10 px-3 py-2 text-[11px] text-slate-400 sm:inline-flex"><Globe2 size={13}/> South Africa · ZAR</span>
@@ -57,6 +57,6 @@ export default function HomePage() {
         <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{features.map(({icon:Icon,title,copy})=><article key={title} className="rounded-2xl border border-white/[0.07] bg-[#0d1522] p-5"><span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-300/15 bg-blue-400/[0.07] text-blue-200"><Icon size={19}/></span><h3 className="mt-5 text-sm font-semibold text-white">{title}</h3><p className="mt-2 text-xs leading-6 text-slate-400">{copy}</p></article>)}</div>
       </div>
     </section>
-    <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-[10px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10"><span>© {new Date().getFullYear()} EA Trade Mobile VPS</span><span>South Africa · ZAR display preference · Mock mode until worker activation</span><div className="flex gap-4"><Link href="/login" className="hover:text-white">Sign in</Link><Link href="/register" className="hover:text-white">Create account</Link></div></footer>
+    <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-[10px] text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10"><span>© {new Date().getFullYear()} Ea Fab</span><span>South Africa · ZAR display preference · Mock mode until worker activation</span><div className="flex gap-4"><Link href="/login" className="hover:text-white">Sign in</Link><Link href="/register" className="hover:text-white">Create account</Link></div></footer>
   </main>;
 }
