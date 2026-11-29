@@ -1,7 +1,7 @@
 {
-  "name": "EA Trade Mobile VPS",
-  "short_name": "EA Trade VPS",
-  "description": "Mobile control panel for MetaTrader Expert Advisor hosting.",
+  "name": "Ea Fab",
+  "short_name": "Ea Fab",
+  "description": "Mobile control centre for MetaTrader Expert Advisor hosting.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0E14",

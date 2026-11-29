@@ -3,11 +3,11 @@ import "./globals.css";
 import { SiteFooter } from "@/components/site-footer";
 
 export const metadata: Metadata = {
-  title: "EA Trade Mobile VPS",
-  description: "A secure South African control centre for Expert Advisor hosting, mentor licensing and trading-system telemetry.",
-  applicationName: "EA Trade Mobile VPS",
+  title: "Ea Fab",
+  description: "Ea Fab — your mobile control centre for Expert Advisor hosting, MT5 account management and mentor signals.",
+  applicationName: "Ea Fab",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "EA Trade VPS" }
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Ea Fab" }
 };
 
 export const viewport: Viewport = {

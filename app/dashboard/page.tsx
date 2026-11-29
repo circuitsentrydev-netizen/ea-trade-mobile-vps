@@ -4,6 +4,7 @@ import { Activity, ArrowUpRight, Bot, LogOut, Plus, Radio, ShieldCheck, Square, 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { signOutAction } from "@/app/auth-actions";
 import { requestInstanceAction } from "@/app/dashboard/instances/control-actions";
+import { getMt5WorkerStatus } from "@/lib/worker/status";
 
 type Account = { id: string; label: string; broker_server: string; account_mode: string; symbol: string; timeframe: string; status: string };
 
@@ -17,6 +18,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
     supabase.from("trading_signals").select("id", { count: "exact", head: true }).eq("status", "ACTIVE"),
     supabase.from("vps_jobs").select("id", { count: "exact", head: true }).eq("owner_id", user.id).eq("status", "PENDING")
   ]);
+  const worker = await getMt5WorkerStatus();
   const name = profile?.display_name || user.email?.split("@")[0] || "Trader";
   const robots = (accounts ?? []) as Account[];
   const running = robots.filter(a => a.status === "RUNNING").length;
@@ -40,14 +42,14 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
       <div>{robots.map(robot => <article key={robot.id} className="border-b border-white/[0.055] px-4 py-4 last:border-0 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-blue-400/15 bg-blue-400/[0.08] text-blue-300"><Bot size={19}/></span><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-slate-100">{robot.label}</h3><p className="mt-1 text-xs text-slate-400">{robot.symbol} · {robot.timeframe} · {robot.account_mode} · {robot.broker_server}</p></div></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${robot.status === "RUNNING" ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : robot.status === "QUEUED" || robot.status === "COMPILING" ? "border-amber-400/20 bg-amber-400/[0.07] text-amber-300" : "border-slate-400/15 bg-slate-400/[0.05] text-slate-300"}`}>{robot.status}</span></div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {robot.status !== "RUNNING" && robot.status !== "QUEUED" && robot.status !== "COMPILING" && <form action={requestInstanceAction}><input type="hidden" name="accountId" value={robot.id}/><input type="hidden" name="intent" value="START_INSTANCE"/><button className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"><Play size={13}/> Start bot</button></form>}
-          {robot.status === "RUNNING" && <form action={requestInstanceAction}><input type="hidden" name="accountId" value={robot.id}/><input type="hidden" name="intent" value="STOP_INSTANCE"/><button className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"><Square size={12}/> Stop bot</button></form>}
-          {(robot.status === "QUEUED" || robot.status === "COMPILING") && <span className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-amber-500/10 px-3 text-xs text-amber-200">Queued · awaiting worker</span>}
+          {robot.status !== "QUEUED" && robot.status !== "COMPILING" && <form action={requestInstanceAction}><input type="hidden" name="accountId" value={robot.id}/><input type="hidden" name="intent" value={robot.status === "RUNNING" ? "STOP_INSTANCE" : "START_INSTANCE"}/><button disabled={!worker.online} title={!worker.online ? "Windows MT5 worker is offline" : undefined} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${robot.status === "RUNNING" ? "bg-rose-500/15 text-rose-300 enabled:hover:bg-rose-500/25" : "bg-emerald-500/15 text-emerald-300 enabled:hover:bg-emerald-500/25"}`}>{robot.status === "RUNNING" ? <><Square size={12}/> Stop bot</> : <><Play size={13}/> Start bot</>}</button></form>}
+          {(robot.status === "QUEUED" || robot.status === "COMPILING") && <span className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-amber-500/10 px-3 text-xs text-amber-200">Request processing</span>}
+          {!worker.online && <span className="inline-flex min-h-9 items-center rounded-lg border border-amber-400/15 px-3 text-xs text-amber-200">Worker offline</span>}
           <Link href="/dashboard/instances" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-white/10 px-3 text-xs text-slate-300 hover:bg-white/5">Manage <ArrowUpRight size={13}/></Link>
         </div>
       </article>)}</div>}
     </section>
     <section className="mt-7 grid gap-3 sm:grid-cols-3">{cards.map(({href,label,detail,icon:Icon,value})=><Link key={href} href={href} className="surface-card flex items-center gap-3 p-4 transition hover:border-blue-400/30"><span className="grid h-10 w-10 place-items-center rounded-xl border border-blue-400/15 bg-blue-400/[0.08] text-blue-300"><Icon size={19}/></span><span className="min-w-0 flex-1"><strong className="block text-sm text-slate-100">{label}</strong><span className="mt-1 block text-[11px] text-slate-400">{detail}</span></span><span className="text-sm font-semibold text-slate-300">{value}</span></Link>)}</section>
-    <div className="mt-6 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] p-4 text-xs leading-5 text-amber-100/80"><ShieldCheck size={15} className="mt-0.5 shrink-0"/> Start and stop buttons create authenticated VPS jobs. A Windows MT5 worker must process them; queued is not confirmation that a terminal has started or stopped. This dashboard does not place live trades.</div>
+    <div className={`mt-6 flex items-start gap-2 rounded-xl border p-4 text-xs leading-5 ${worker.online ? "border-emerald-400/15 bg-emerald-400/[0.05] text-emerald-100/80" : "border-amber-400/15 bg-amber-400/[0.05] text-amber-100/80"}`}><ShieldCheck size={15} className="mt-0.5 shrink-0"/> Windows MT5 worker: {worker.online ? "Online — requests can be submitted and will await worker confirmation." : "Not connected — Start and Stop controls are visible but disabled until the Windows worker is installed and sending authenticated heartbeats."} A queued request is never shown as a running terminal.</div>
   </main>;
 }

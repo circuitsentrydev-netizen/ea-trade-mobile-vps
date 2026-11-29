@@ -3,6 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getMt5WorkerStatus } from "@/lib/worker/status";
 
 export async function requestInstanceAction(formData: FormData) {
   const accountId = String(formData.get("accountId") ?? "");
@@ -10,6 +11,9 @@ export async function requestInstanceAction(formData: FormData) {
   if (!/^[0-9a-f-]{36}$/i.test(accountId) || !["START_INSTANCE", "STOP_INSTANCE"].includes(intent)) {
     redirect("/dashboard/instances?error=Invalid%20instance%20request");
   }
+
+  const worker = await getMt5WorkerStatus();
+  if (!worker.online) redirect("/dashboard/instances?error=Windows%20MT5%20worker%20is%20offline.%20No%20request%20was%20submitted.");
 
   const session = createSupabaseServerClient();
   const { data: { user }, error: authError } = await session.auth.getUser();
@@ -25,6 +29,9 @@ export async function requestInstanceAction(formData: FormData) {
     .eq("id", accountId).eq("owner_id", user.id).maybeSingle();
   if (accountError || !account) redirect("/dashboard/instances?error=Account%20not%20found");
 
+  if (["QUEUED", "COMPILING"].includes(account.status)) {
+    redirect("/dashboard/instances?message=A%20control%20request%20is%20already%20processing");
+  }
   if (intent === "START_INSTANCE" && account.status === "RUNNING") {
     redirect("/dashboard/instances?message=This%20instance%20is%20already%20running");
   }
