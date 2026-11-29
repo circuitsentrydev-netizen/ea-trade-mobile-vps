@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowUpRight, CheckCircle2, ImagePlus, Loader2, ScanSearch, ShieldCheck, X } from "lucide-react";
 
